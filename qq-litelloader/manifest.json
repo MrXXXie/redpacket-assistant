@@ -1,0 +1,22 @@
+{
+  "manifest_version": 4,
+  "type": "extension",
+  "name": "自动抢红包助手 Pro",
+  "slug": "grab_redbag_pro",
+  "description": "监听 QQ 群红包消息，调用 QQNT 原生 grabRedBag 接口自动领取，支持延迟、白名单、口令红包、统计与通知。",
+  "version": "1.0.0",
+  "icon": "./src/icon.svg",
+  "thumb": "./src/icon.svg",
+  "authors": [
+    {
+      "name": "Bai",
+      "link": "https://github.com/"
+    }
+  ],
+  "platform": ["win32", "linux", "darwin"],
+  "injects": {
+    "renderer": "./src/renderer.js",
+    "main": "./src/main.js",
+    "preload": "./src/preload.js"
+  }
+}

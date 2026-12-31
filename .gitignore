@@ -1,0 +1,16 @@
+# 依赖、缓存与日志
+node_modules/
+__pycache__/
+*.pyc
+*.log
+*.tmp
+*.bak
+*.bak-*
+
+# 第三方微信 hook（AGPL-3.0，本地另行拉取/编译，不纳入本仓库）
+wechat-4.2.2.8-hook/
+
+# 本机部署记录、审计与临时产物
+_check/
+产出/
+*.local.md

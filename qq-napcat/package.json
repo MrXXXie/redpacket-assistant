@@ -1,0 +1,13 @@
+{
+  "name": "napcat-plugin-grab-redbag-pro",
+  "version": "1.0.0",
+  "description": "NapCat QQ 自动抢红包插件（调用 NTQQ 原生 grabRedBag）",
+  "main": "dist/index.js",
+  "scripts": {
+    "build": "tsc"
+  },
+  "devDependencies": {
+    "@types/node": "^20.12.0",
+    "typescript": "^5.4.5"
+  }
+}
