@@ -171,7 +171,36 @@ python -m unittest discover -p "test_server.py"
 2. 导入 `android-autojs/snatch.js` 并运行。
 3. 顶部 `CONFIG` 可调：`enableWechat`、`enableQQ`、`scanIntervalMs`、`afterClickDelayMs`、`excludeKeywords`、随机延迟。
 
-## 6. 常见问题
+## 7. 版本监测与自动适配
+
+`tools/version_monitor.py` 监测 QQNT / 微信客户端版本并在 `--apply` 下自动适配规则：
+
+```powershell
+python tools\version_monitor.py             # 只读检查（默认）
+python tools\version_monitor.py --json      # 输出 JSON 报告
+python tools\version_monitor.py --apply     # 执行自动适配
+python -m unittest discover -s tools -p "test_version_monitor.py"
+```
+
+| 对象 | 检查 | `--apply` 自动处理 |
+| --- | --- | --- |
+| QQNT | `versions\config.json` 的 `curVersion`、版本目录、`QQNT.dll` 补丁状态、LiteLoader 入口、待安装 zip（如 `9.9.28-46928-9.9.30-48762.zip`） | QQ 未运行时修补 `QQNT.dll`（先备份）、为新版本目录写入 LiteLoader 入口；特征不匹配时在 LiteLoader `disabled_plugins` 停用插件并告警，恢复后自动启用 |
+| 微信 | `Weixin.exe` / 活跃 `Weixin.dll` 版本、是否在支持列表、较新版本目录、hook 进程/API/计划任务状态 | 版本不受支持时关闭 `32012`、结束 hook、禁用 `WeChatRedPacketHook` 并告警；恢复受支持后重新启用并运行该任务 |
+
+日志写到 `version_monitor.log`，状态与最近报告在 `%LOCALAPPDATA%\RedPacketAssistant\`。默认只读，只有 `--apply` 才改动文件/进程/任务。
+
+建议注册登录 + 每 30 分钟运行的计划任务（管理员 PowerShell）：
+
+```powershell
+$script = (Resolve-Path ".\tools\version_monitor.py").Path
+$action = New-ScheduledTaskAction -Execute "pythonw.exe" -Argument ('"' + $script + '" --apply')
+$trigger1 = New-ScheduledTaskTrigger -AtLogOn
+$trigger2 = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(1) -RepetitionInterval (New-TimeSpan -Minutes 30)
+$principal = New-ScheduledTaskPrincipal -UserId "$env:USERDOMAIN\$env:USERNAME" -LogonType Interactive -RunLevel Highest
+Register-ScheduledTask -TaskName "RedPacketVersionMonitor" -Action $action -Trigger $trigger1,$trigger2 -Principal $principal -Force
+```
+
+## 8. 常见问题
 
 - **QQ 启动即退出**：通常是 `QQNT.dll` 未修补或包版本不匹配；恢复 `package.json` 后再运行 `python tools/patch_qqnt.py`，确认输出 `verify bytes: b8 01 00 00 00 OK`。
 - **QQ 插件没生效**：检查 `LiteLoaderQQNT\data\grab_redbag_pro\config.json` 是否生成；查看 QQ 日志中是否有 `[GrabRedBag]` 输出。

@@ -13,7 +13,7 @@
 | 微信 PC 服务（vxhook 协议） | `wechat-vxhook/` | PC 微信（vxhook / 类似 HTTP hook） | 接收 `type=20001` 消息回调或轮询 `61004`，解析红包 XML，调用 `type=80003` 领取 | 需要外部 vxhook 后端；含离线单元测试 |
 | 微信 4.2.2.8 hook 集成 | 不随仓库分发，见 [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) | PC 微信 4.2.2.8 x64 | 使用上游 [aouyyy/xiaoxiong-wechat-4.2.2.8hook](https://github.com/aouyyy/xiaoxiong-wechat-4.2.2.8hook) 的 HTTP API（`/api`，`type=32012` 自动抢红包） | 上游为 **AGPL-3.0**，由 `tools/build-wechat-hook.ps1` 下载并编译 |
 | Android 无障碍脚本 | `android-autojs/snatch.js` | 微信 / QQ Android | Auto.js 6：通知监听 + 无障碍点击红包和「開/开/拆红包」 | 兜底方案，依赖界面文案 |
-| 工具脚本 | `tools/` | Windows | `patch_qqnt.py`（QQNT 文件校验补丁）、`build-wechat-hook.ps1`（拉取并编译微信 hook）、`start-wechat-hook.ps1`（启动 + 接管 + 开启自动抢红包，供计划任务调用） | — |
+| 工具脚本 | `tools/` | Windows | `version_monitor.py`（QQ/微信版本监测与自动适配）、`patch_qqnt.py`（QQNT 文件校验补丁）、`build-wechat-hook.ps1`（拉取并编译微信 hook）、`start-wechat-hook.ps1`（启动 + 接管 + 开启自动抢红包，供计划任务调用） | — |
 | 文档 | `docs/` | — | 安全与封号风险说明、通用部署指南 | — |
 
 ## 快速开始
@@ -23,6 +23,7 @@
 - 微信（vxhook）：`cd wechat-vxhook && python server.py --config config.json`（参考 `config.example.json`）。
 - 微信（4.2.2.8 hook）：`powershell -ExecutionPolicy Bypass -File tools/build-wechat-hook.ps1`，再运行生成的 `weixin_api_4.2.2.8_noauth.exe --port 8981`；`tools/start-wechat-hook.ps1` 可一键接管并开启 `32012`。
 - Android：把 `android-autojs/snatch.js` 导入 Auto.js 6 运行。
+- 版本监测：`python tools/version_monitor.py --apply`（QQ/微信自动更新后的补丁、LiteLoader 入口、微信 hook 支持列表检查与自动启停），详见 [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)。
 
 详细步骤、配置项与回滚方法见 [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)。
 
@@ -58,6 +59,7 @@
 ## 验证
 
 - `python wechat-vxhook/server.py --selftest`、`python -m unittest discover -s wechat-vxhook -p "test_server.py"`：15 项测试通过。
+- `python -m unittest discover -s tools -p "test_version_monitor.py"`：8 项测试通过。
 - `node --check`：`qq-litelloader/src/*.js`、`android-autojs/snatch.js`、`qq-napcat/dist/index.js` 通过。
 - `npx tsc`（`qq-napcat/`）构建通过。
 
