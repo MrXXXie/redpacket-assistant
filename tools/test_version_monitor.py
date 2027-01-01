@@ -46,10 +46,15 @@ class TestQQUtils(unittest.TestCase):
             self.assertEqual(len(res["zips"]), 1)
             self.assertEqual(res["zips"][0]["target"], "9.9.30-48762")
             self.assertEqual(res["dirs"], [])
-            # 第九个参数：额外目录
+            # 只有包含 QQNT.dll 的目录才算可处理的新版本目录
             (vd / "9.9.30-48762").mkdir()
             res2 = vm.qq_pending_updates(vd, "9.9.28-46928")
-            self.assertEqual(res2["dirs"], ["9.9.30-48762"])
+            self.assertEqual(res2["dirs"], [])
+            self.assertEqual(res2["stale_dirs"], ["9.9.30-48762"])
+            (vd / "9.9.30-48762" / "QQNT.dll").write_bytes(b"MZ")
+            res3 = vm.qq_pending_updates(vd, "9.9.28-46928")
+            self.assertEqual(res3["dirs"], ["9.9.30-48762"])
+            self.assertEqual(res3["stale_dirs"], [])
 
     def test_litelloader_entry(self):
         with tempfile.TemporaryDirectory() as td:
@@ -74,6 +79,50 @@ class TestQQUtils(unittest.TestCase):
             pkg = json.loads((app / "package.json").read_text(encoding="utf-8"))
             self.assertEqual(pkg["main"], "./app_launcher/LiteLoader.js")
             self.assertTrue((app / "package.json.bak-versionmonitor").exists())
+
+    def test_revert_entry(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            ll = root / "LL"
+            (ll / "src").mkdir(parents=True)
+            (ll / "src" / "main.js").write_text("//", encoding="utf-8")
+            vdir = root / "versions" / "9.9.38-55723"
+            app = vdir / "resources" / "app"
+            app.mkdir(parents=True)
+            (app / "package.json").write_text(
+                json.dumps({"main": "./application.asar/app_launcher/index.js", "version": "x"}),
+                encoding="utf-8",
+            )
+            self.assertTrue(vm.apply_entry(vdir, ll)[0])
+            ok, msg = vm.revert_entry(vdir, ll)
+            self.assertTrue(ok, msg)
+            pkg = json.loads((app / "package.json").read_text(encoding="utf-8"))
+            self.assertEqual(pkg["main"], "./application.asar/app_launcher/index.js")
+            self.assertFalse(vm.entry_state(vdir, ll)[0])
+            # 再次回退应为 no-op
+            ok2, msg2 = vm.revert_entry(vdir, ll)
+            self.assertFalse(ok2)
+            self.assertIn("already", msg2)
+
+    def test_liteloader_node_compat(self):
+        with tempfile.TemporaryDirectory() as td:
+            ll = Path(td)
+            store = ll / "src" / "main" / "store.js"
+            store.parent.mkdir(parents=True)
+            store.write_text(
+                '... .map(dirent => path.join(dirent.path, dirent.name, "manifest.json")) ...',
+                encoding="utf-8",
+            )
+            alerts, applied = [], []
+            vm.ensure_liteloader_node_compat(ll, False, alerts, applied)
+            self.assertTrue(alerts)
+            self.assertEqual(applied, [])
+            alerts, applied = [], []
+            vm.ensure_liteloader_node_compat(ll, True, alerts, applied)
+            self.assertTrue(applied)
+            t = store.read_text(encoding="utf-8")
+            self.assertIn("dirent.parentPath ?? dirent.path", t)
+            self.assertTrue((store.parent / "store.js.bak-versionmonitor").exists())
 
     def test_plugin_disable_enable(self):
         with tempfile.TemporaryDirectory() as td:

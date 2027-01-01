@@ -61,6 +61,13 @@ python tools/patch_qqnt.py --restore --dll "...\QQNT.dll"
 
 回滚：恢复 `package.json` 与 `QQNT.dll.bak-liteloader`，删除 `app_launcher\LiteLoader.js`、`LiteLoaderQQNT\`，重启 QQ。
 
+### 1.4 QQ 自动更新后的兼容事项（9.9.38+）
+
+- **“文件已损坏”原因**：QQ 自动更新出新版本（如 `9.9.38-55723`）后，新版本目录的 `QQNT.dll` 还没有打校验补丁；如果此时已经把 `package.json` 的 `main` 改成了 LiteLoader 入口，QQ 的完整性校验就会失败并提示“文件已损坏”。
+- **正确顺序**：先关闭 QQ → 对新版本 `QQNT.dll` 打补丁（`python tools\patch_qqnt.py --dll <新版本\QQNT.dll>` 或运行 `python tools\version_monitor.py --apply`）→ 再写入 LiteLoader 入口 → 启动 QQ。监视器已按此顺序执行：未打补丁且 QQ 运行中时只会告警并回退 LiteLoader 入口，QQ 关闭后自动修补并恢复入口。
+- **LiteLoader 与新版 Node 的兼容**：QQ 9.9.38 内置的 Node 已移除 `fs.Dirent.path`，LiteLoader 1.4.1 的 `src/main/store.js` 需要把 `dirent.path` 改为 `dirent.parentPath ?? dirent.path`（否则启动时报 `The "path" argument must be of type string. Received undefined`）。本机已修补并备份 `store.js.bak-qq938`，`tools/version_monitor.py --apply` 也会自动检测并修补该处（备份名为 `store.js.bak-versionmonitor`）。
+- **核对命令**：`python tools/version_monitor.py` 应显示 `dll=patched entry_ok=True`；如为 `unpatched`，关闭 QQ 后运行 `--apply`。
+
 ## 2. QQ：NapCat 插件（可选）
 
 ```powershell

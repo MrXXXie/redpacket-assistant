@@ -316,6 +316,70 @@ def apply_entry(version_dir, liteloader_root):
     return ok2, "entry updated" if ok2 else "entry verify failed"
 
 
+def original_main(version_dir):
+    """从备份中找出 LiteLoader 之前的原始 main 字段。"""
+    app = Path(version_dir) / "resources" / "app"
+    for name in ("package.json.bak-versionmonitor", "package.json.bak-liteloader"):
+        p = app / name
+        if p.exists():
+            cfg = read_json(p, None)
+            if isinstance(cfg, dict):
+                main = cfg.get("main")
+                if isinstance(main, str) and main and "LiteLoader" not in main:
+                    return main
+    return "./application.asar/app_launcher/index.js"
+
+
+def revert_entry(version_dir, liteloader_root=None):
+    """把 package.json 的 main 恢复为非 LiteLoader 入口。
+    未打补丁（或特征未知）时改入口会让 QQ 报“文件已损坏”，先回退入口保证 QQ 能正常启动。"""
+    app = Path(version_dir) / "resources" / "app"
+    pkg_path = app / "package.json"
+    if not pkg_path.exists():
+        return False, "no package.json"
+    pkg = read_json(pkg_path, None)
+    if not isinstance(pkg, dict):
+        return False, "package.json unreadable"
+    want = original_main(version_dir)
+    if pkg.get("main") == want:
+        return False, "already original"
+    pkg["main"] = want
+    try:
+        write_json_atomic(pkg_path, pkg)
+    except Exception as e:  # noqa: BLE001
+        return False, str(e)
+    return True, "reverted"
+
+
+def ensure_liteloader_node_compat(liteloader_root, apply, alerts, applied):
+    """LiteLoader 1.4.1 的 store.js 使用 fs.Dirent.path，新版 QQ 的 Node 已改为 parentPath。"""
+    if not liteloader_root:
+        return
+    store = Path(liteloader_root) / "src" / "main" / "store.js"
+    if not store.exists():
+        return
+    try:
+        t = store.read_text(encoding="utf-8", errors="replace")
+    except Exception:
+        return
+    if "dirent.path" in t and "dirent.parentPath" not in t:
+        alerts.append("LiteLoader store.js 使用已移除的 fs.Dirent.path，新版 QQ Node 下会启动报错")
+        if apply:
+            try:
+                bak = store.with_name("store.js.bak-versionmonitor")
+                if not bak.exists():
+                    shutil.copy2(store, bak)
+                t2 = t.replace(
+                    'path.join(dirent.path, dirent.name, "manifest.json")',
+                    'path.join(dirent.parentPath ?? dirent.path, dirent.name, "manifest.json")',
+                )
+                if t2 != t:
+                    store.write_text(t2, encoding="utf-8")
+                    applied.append("已修补 LiteLoader store.js 兼容 Dirent.parentPath")
+            except Exception as e:  # noqa: BLE001
+                alerts.append(f"修补 LiteLoader store.js 失败: {e}")
+
+
 def list_qq_version_dirs(versions_dir):
     vd = Path(versions_dir)
     if not vd.exists():
@@ -337,8 +401,16 @@ def qq_pending_updates(versions_dir, cur_version):
             target = m.group(2)
             if target != cur_version:
                 zips.append({"file": z.name, "target": target})
-    dirs = [d.name for d in list_qq_version_dirs(vd) if d.name != cur_version]
-    return {"zips": zips, "dirs": dirs}
+    dirs = []
+    stale = []
+    for d in list_qq_version_dirs(vd):
+        if d.name == cur_version:
+            continue
+        if (d / "QQNT.dll").exists():
+            dirs.append(d.name)
+        else:
+            stale.append(d.name)
+    return {"zips": zips, "dirs": dirs, "stale_dirs": stale}
 
 
 def liteloader_disabled(liteloader_root, slug):
@@ -439,6 +511,8 @@ def check_qq(cfg, apply, state, alerts, applied):
         )
     if qq["pending"]["dirs"]:
         alerts.append("检测到非当前 QQ 版本目录: " + ", ".join(qq["pending"]["dirs"]))
+    if qq["pending"].get("stale_dirs"):
+        alerts.append("检测到残留 QQ 版本目录（缺少 QQNT.dll）: " + ", ".join(qq["pending"]["stale_dirs"]))
 
     qq["running"] = is_process_running("QQ.exe")
     qq_running = qq["running"]
@@ -463,8 +537,9 @@ def check_qq(cfg, apply, state, alerts, applied):
     entry_ok, entry_msg = entry_state(active, liteloader_root) if liteloader_root else (False, "LiteLoader 不存在")
     qq["entry_ok"] = entry_ok
     qq["dll_state_before"] = state_before
+    ensure_liteloader_node_compat(liteloader_root, apply, alerts, applied)
 
-    if state_before == "unknown" or state_before == "missing":
+    if state_before in ("unknown", "missing"):
         alerts.append(f"QQ {qq['cur_version']} 的 QQNT.dll 特征不匹配（{state_before}），无法自动修补")
         if apply:
             changed = set_liteloader_disabled(liteloader_root, slug, True)
@@ -472,27 +547,43 @@ def check_qq(cfg, apply, state, alerts, applied):
                 changed = True
             if changed:
                 applied.append("因 QQNT.dll 不匹配，已停用 QQ 抢红包插件")
+            if entry_ok:
+                ok, msg = revert_entry(active, liteloader_root)
+                if ok:
+                    applied.append(f"QQ {qq['cur_version']} 未打补丁，已回退 LiteLoader 入口（{msg}）")
             state["qq_disabled_by_monitor"] = True
         qq["monitor_disabled"] = bool(state.get("qq_disabled_by_monitor"))
         qq["dll_state"] = state_before
+        entry_ok_after, _ = entry_state(active, liteloader_root) if liteloader_root else (False, "")
+        qq["entry_ok"] = entry_ok_after
     else:
         if state_before == "unpatched":
             if qq_running:
                 alerts.append("QQ 正在运行且当前版本未打补丁；关闭 QQ 后监视器会自动修补")
+                # 未打补丁却改了 LiteLoader 入口会让 QQ 报“文件已损坏”，先回退入口保证 QQ 能启动
+                if apply and entry_ok:
+                    ok, msg = revert_entry(active, liteloader_root)
+                    if ok:
+                        applied.append(f"QQ {qq['cur_version']} 未打补丁，已回退 LiteLoader 入口（关闭 QQ 后自动修补并恢复）")
             elif apply:
                 ok, msg = patch_dll(dll)
                 applied.append(f"QQ {qq['cur_version']} QQNT.dll: {msg}")
                 if not ok:
                     alerts.append(f"修补 QQNT.dll 失败: {msg}")
-        if not entry_ok:
+
+        # 只有在 QQNT.dll 已打补丁时才配置 LiteLoader 入口
+        state_mid = classify_dll(dll)
+        if state_mid == "patched":
             if liteloader_root:
-                if apply:
-                    ok, msg = apply_entry(active, liteloader_root)
-                    applied.append(f"QQ {qq['cur_version']} LiteLoader 入口: {msg}")
-                    if not ok:
-                        alerts.append(f"配置 LiteLoader 入口失败: {msg}")
-                else:
-                    alerts.append(f"QQ {qq['cur_version']} 的 LiteLoader 入口未配置（{entry_msg}）")
+                eok, emsg = entry_state(active, liteloader_root)
+                if not eok:
+                    if apply:
+                        ok, msg = apply_entry(active, liteloader_root)
+                        applied.append(f"QQ {qq['cur_version']} LiteLoader 入口: {msg}")
+                        if not ok:
+                            alerts.append(f"配置 LiteLoader 入口失败: {msg}")
+                    else:
+                        alerts.append(f"QQ {qq['cur_version']} 的 LiteLoader 入口未配置（{emsg}）")
             else:
                 alerts.append("未找到 LiteLoaderQQNT（src/main.js），无法配置入口")
 
@@ -523,18 +614,23 @@ def check_qq(cfg, apply, state, alerts, applied):
         pdll = pdir / "QQNT.dll"
         st = classify_dll(pdll)
         pinfo = {"dll_state": st}
-        if st == "unknown" or st == "missing":
+        if st in ("unknown", "missing"):
             alerts.append(f"新版本目录 {name} 的 QQNT.dll 特征不匹配（{st}）")
         elif st == "unpatched":
             if qq_running:
                 alerts.append(f"新版本目录 {name} 未打补丁；QQ 关闭后监视器会自动修补")
+                eok, _ = entry_state(pdir, liteloader_root) if liteloader_root else (False, "")
+                if apply and eok:
+                    ok, msg = revert_entry(pdir, liteloader_root)
+                    if ok:
+                        applied.append(f"新版本目录 {name} 未打补丁，已回退 LiteLoader 入口")
             elif apply:
                 ok, msg = patch_dll(pdll)
                 applied.append(f"待更新版本 {name} QQNT.dll: {msg}")
                 pinfo["dll_state"] = classify_dll(pdll)
                 if not ok:
                     alerts.append(f"修补待更新版本 {name} QQNT.dll 失败: {msg}")
-        if liteloader_root and pinfo.get("dll_state", st) in ("patched", "unpatched"):
+        if liteloader_root and pinfo.get("dll_state", st) == "patched":
             eok, _ = entry_state(pdir, liteloader_root)
             if not eok:
                 if apply and not qq_running:

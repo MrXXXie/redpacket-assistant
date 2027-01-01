@@ -59,7 +59,7 @@
 ## 验证
 
 - `python wechat-vxhook/server.py --selftest`、`python -m unittest discover -s wechat-vxhook -p "test_server.py"`：15 项测试通过。
-- `python -m unittest discover -s tools -p "test_version_monitor.py"`：8 项测试通过。
+- `python -m unittest discover -s tools -p "test_version_monitor.py"`：10 项测试通过。
 - `node --check`：`qq-litelloader/src/*.js`、`android-autojs/snatch.js`、`qq-napcat/dist/index.js` 通过。
 - `npx tsc`（`qq-napcat/`）构建通过。
 

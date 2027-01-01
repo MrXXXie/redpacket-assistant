@@ -13,6 +13,8 @@
 - [x] 检测待安装更新包（`versions\*.zip`，如 `9.9.28-46928-9.9.30-48762.zip`）与非当前版本目录并告警。
 - [x] 当前版本 `QQNT.dll` 特征不匹配时：自动在 LiteLoader `disabled_plugins` 禁用插件、插件配置 `enabled=false` 并告警；恢复后自动重新启用。
 - [x] QQ 运行时发现未打补丁会告警并等待 QQ 关闭后修补（不尝试改被锁文件）。
+- [x] 修复 QQ 9.9.38-55723 自动更新后的“文件已损坏”：新版本 QQNT.dll 未打补丁时不再写入 LiteLoader 入口，已应用的入口自动回退；QQ 关闭后自动修补并恢复入口。
+- [x] LiteLoader `store.js` 的 `fs.Dirent.path` 兼容修补（改为 `dirent.parentPath ?? dirent.path`），并纳入监测脚本自动检测/修补；残留的无 `QQNT.dll` 旧版本目录单独报告。
 
 ### 微信
 - [x] 读取 `Weixin.exe` 与活跃版本目录 `Weixin.dll` 文件版本；检测多余的新版本目录。
