@@ -7,7 +7,9 @@ param(
     [string]$LogFile = ""
 )
 $ErrorActionPreference = "SilentlyContinue"
-if (-not $LogFile) { $LogFile = Join-Path (Split-Path -Parent $PSScriptRoot) "wechat-hook-runtime.log" }
+if (-not $LogFile) { $LogFile = Join-Path (Split-Path -Parent $PSScriptRoot) "logs\wechat-hook-runtime.log" }
+$logDir = Split-Path -Parent $LogFile
+if ($logDir -and -not (Test-Path $logDir)) { New-Item -ItemType Directory -Force -Path $logDir | Out-Null }
 
 function Write-Log([string]$msg) {
     $line = "[{0}] {1}" -f (Get-Date -Format "yyyy-MM-dd HH:mm:ss"), $msg

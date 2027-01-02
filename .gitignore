@@ -6,6 +6,7 @@ __pycache__/
 *.tmp
 *.bak
 *.bak-*
+logs/
 
 # 第三方微信 hook（AGPL-3.0，本地另行拉取/编译，不纳入本仓库）
 wechat-4.2.2.8-hook/

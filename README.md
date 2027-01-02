@@ -27,6 +27,12 @@
 
 详细步骤、配置项与回滚方法见 [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)。
 
+## 已验证版本（2027-01-02）
+
+- QQNT `9.9.38-55723` + LiteLoaderQQNT `1.4.1`（`store.js` 已修补 `fs.Dirent.path` → `dirent.parentPath ?? dirent.path` 兼容新版 Node）+ `qq-litelloader` 插件
+- PC 微信 `4.2.2.8` x64 + `weixin_api_4.2.2.8_noauth.exe`（`32012` 自动抢红包）。微信自动更新到未适配版本（如 `4.2.2.16`）时，`tools/version_monitor.py` 会自动关闭 `32012`、结束 hook 并禁用 `WeChatRedPacketHook`；需按 [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) 回滚到 `4.2.2.8`
+- 运行日志写入 `logs/`（不纳入仓库）；状态与快照在 `%LOCALAPPDATA%\RedPacketAssistant\`
+
 ## 关键配置速览
 
 - QQ 插件（`qq-litelloader/src/main.js` 默认值，可在设置界面修改）：`randomDelay`（默认 true，30–200ms）、`delayMinMs`/`delayMaxMs`、`whitelistGroups`/`blacklistGroups`、`skipSelf`、`pauseOnCent`、`thanks`、`notifySelf`。
@@ -49,12 +55,14 @@
 ├─ wechat-vxhook/          PC 微信 vxhook 协议服务（Python 标准库）
 ├─ android-autojs/         Auto.js 脚本
 └─ tools/
+   ├─ version_monitor.py   QQ/微信版本监测与自动适配
+   ├─ test_version_monitor.py
    ├─ patch_qqnt.py        QQNT 文件校验补丁（按偏移特征修改）
    ├─ build-wechat-hook.ps1
    └─ start-wechat-hook.ps1
 ```
 
-`wechat-4.2.2.8-hook/`（第三方 AGPL 源码与编译产物）仅保留在本地，不纳入本仓库。
+`wechat-4.2.2.8-hook/`（第三方 AGPL 源码与编译产物）仅保留在本地，不纳入本仓库。运行日志在 `logs/`（不纳入仓库）。
 
 ## 验证
 

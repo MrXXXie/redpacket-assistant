@@ -24,7 +24,7 @@
 
 ## 2. 执行方式（已接入）
 - 计划任务 `RedPacketVersionMonitor`：登录时 + 每 30 分钟运行 `pythonw.exe "tools\version_monitor.py" --apply`，最高权限。
-- 日志：`version_monitor.log`；状态/快照：`%LOCALAPPDATA%\RedPacketAssistant\monitor_state.json`、`last_report.json`。
+- 日志：`logs/version_monitor.log`；状态/快照：`%LOCALAPPDATA%\RedPacketAssistant\monitor_state.json`、`last_report.json`。
 - 安全默认：只读检查需显式加 `--apply` 才改动；发现异常先停用插件/自动抢红包，不盲目应用未知偏移。
 
 ## 3. 后续可做（未开始）

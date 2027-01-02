@@ -17,7 +17,7 @@
      - 版本恢复受支持后重新启用任务并运行（重新接管 + 开启自动抢红包）；
      - 检测多余的新版本目录。
   3. 输出：
-     - 追加日志到 `version_monitor.log`（项目根目录）；
+     - 追加日志到 `logs/version_monitor.log`（项目根目录 logs/）；
      - 快照写入 `%LOCALAPPDATA%\\RedPacketAssistant\\last_report.json`；
      - 状态写入 `%LOCALAPPDATA%\\RedPacketAssistant\\monitor_state.json`。
 
@@ -783,7 +783,7 @@ def main():
     ap.add_argument("--task-name", default=DEFAULT_TASK_NAME)
     ap.add_argument("--slug", default=DEFAULT_SLUG)
     ap.add_argument("--supported-wechat", default=",".join(DEFAULT_WECHAT_SUPPORTED))
-    ap.add_argument("--log-file", default=str(Path(__file__).resolve().parent.parent / "version_monitor.log"))
+    ap.add_argument("--log-file", default=str(Path(__file__).resolve().parent.parent / "logs" / "version_monitor.log"))
     ap.add_argument("--state-file", default=str(state_dir() / "monitor_state.json"))
     cfg = ap.parse_args()
     cfg.supported_wechat = [s.strip() for s in cfg.supported_wechat.split(",") if s.strip()]
@@ -836,6 +836,7 @@ def main():
         lines.append("  [APPLIED] " + a)
     text = "\n".join(lines) + "\n"
     try:
+        Path(cfg.log_file).parent.mkdir(parents=True, exist_ok=True)
         with open(cfg.log_file, "a", encoding="utf-8") as f:
             f.write(text)
     except Exception:

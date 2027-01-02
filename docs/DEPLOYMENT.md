@@ -194,7 +194,7 @@ python -m unittest discover -s tools -p "test_version_monitor.py"
 | QQNT | `versions\config.json` 的 `curVersion`、版本目录、`QQNT.dll` 补丁状态、LiteLoader 入口、待安装 zip（如 `9.9.28-46928-9.9.30-48762.zip`） | QQ 未运行时修补 `QQNT.dll`（先备份）、为新版本目录写入 LiteLoader 入口；特征不匹配时在 LiteLoader `disabled_plugins` 停用插件并告警，恢复后自动启用 |
 | 微信 | `Weixin.exe` / 活跃 `Weixin.dll` 版本、是否在支持列表、较新版本目录、hook 进程/API/计划任务状态 | 版本不受支持时关闭 `32012`、结束 hook、禁用 `WeChatRedPacketHook` 并告警；恢复受支持后重新启用并运行该任务 |
 
-日志写到 `version_monitor.log`，状态与最近报告在 `%LOCALAPPDATA%\RedPacketAssistant\`。默认只读，只有 `--apply` 才改动文件/进程/任务。
+日志写到 `logs/version_monitor.log`，状态与最近报告在 `%LOCALAPPDATA%\RedPacketAssistant\`。默认只读，只有 `--apply` 才改动文件/进程/任务。
 
 建议注册登录 + 每 30 分钟运行的计划任务（管理员 PowerShell）：
 
