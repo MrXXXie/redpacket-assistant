@@ -212,4 +212,4 @@ Register-ScheduledTask -TaskName "RedPacketVersionMonitor" -Action $action -Trig
 - **QQ 启动即退出**：通常是 `QQNT.dll` 未修补或包版本不匹配；恢复 `package.json` 后再运行 `python tools/patch_qqnt.py`，确认输出 `verify bytes: b8 01 00 00 00 OK`。
 - **QQ 插件没生效**：检查 `LiteLoaderQQNT\data\grab_redbag_pro\config.json` 是否生成；查看 QQ 日志中是否有 `[GrabRedBag]` 输出。
 - **微信 10001 返回空列表**：直接按主进程 PID 调用 `10002` 即可；主进程是命令行中不带 `--type=` 的那个 `Weixin.exe`。
-- **微信更新后 hook 失效**：hook 只校准 4.2.1.52 / 4.2.1.53 / 4.2.2.8；降级或等待上游适配。
+- **微信更新后 hook 失效**：hook 只校准 4.2.1.52 / 4.2.1.53 / 4.2.2.8；更新到其他版本（例如 4.2.2.16）时监测脚本会自动关闭 `32012`、结束 hook 并禁用 `WeChatRedPacketHook`。恢复方法：关闭微信 → 把新版目录改名（如 `4.2.2.16.bak-...`，避免启动器选中）→ 用 7zr 解包保存的 `weixin_4.2.2.8.exe`，把其中的 `4.2.2.8\` 目录和根目录 `Weixin.exe`、`Uninstall.exe` 复制回安装目录覆盖 → 运行 `python tools\version_monitor.py --apply`（或等下一轮 30 分钟监测）自动重新启用并运行 `WeChatRedPacketHook`。
